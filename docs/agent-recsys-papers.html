@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent 模拟推荐系统 · 论文集</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1f232c; --line:#2a2f3a;
+    --text:#e6e8ec; --muted:#9aa3b2; --accent:#7cc4ff; --accent2:#a78bfa;
+    --ok:#34d399; --warn:#fbbf24;
+    --c-survey:#7cc4ff; --c-found:#a78bfa; --c-sim:#34d399;
+    --c-user:#fbbf24; --c-rec:#f472b6; --c-multi:#22d3ee; --c-bench:#fb7185;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font:14px/1.55 -apple-system,Segoe UI,"Microsoft YaHei",sans-serif;}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:24px 20px 60px;display:grid;
+    grid-template-columns:220px 1fr;gap:28px}
+  header{grid-column:1/-1;padding:18px 22px;background:linear-gradient(135deg,#1a1f2e,#16131f);
+    border:1px solid var(--line);border-radius:14px}
+  header h1{margin:0 0 4px;font-size:22px;letter-spacing:.5px}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  header .stats{margin-top:10px;display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+  header .stats span{padding:3px 9px;background:#0c0f15;border:1px solid var(--line);border-radius:999px}
+  nav{position:sticky;top:14px;align-self:start;padding:14px;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;font-size:13px}
+  nav h3{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  nav ol{list-style:none;margin:0;padding:0;counter-reset:s}
+  nav li{counter-increment:s;margin:0 0 4px}
+  nav li a{color:var(--text);display:flex;gap:6px;padding:5px 8px;border-radius:6px}
+  nav li a:hover{background:#0c0f15;text-decoration:none}
+  nav li a::before{content:counter(s,decimal-leading-zero);color:var(--muted);font-variant-numeric:tabular-nums}
+  main{min-width:0}
+  section{margin-bottom:22px;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  section > h2{margin:0;padding:12px 16px;font-size:15px;background:var(--panel2);
+    border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  section > h2 .dot{width:8px;height:8px;border-radius:50%}
+  section > h2 .tag{margin-left:auto;font-size:11px;color:var(--muted);font-weight:400}
+  .grid{padding:10px;display:grid;grid-template-columns:1fr;gap:8px}
+  .card{padding:12px 14px;background:#11141a;border:1px solid var(--line);border-radius:10px}
+  .card h3{margin:0 0 4px;font-size:14px;line-height:1.4}
+  .card h3 a{color:var(--text)}
+  .card h3 a:hover{color:var(--accent)}
+  .meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px;font-size:11.5px;color:var(--muted)}
+  .meta b{padding:1px 7px;background:#0c0f15;border:1px solid var(--line);border-radius:4px;font-weight:500;color:#cbd2dc}
+  .meta b.v{color:var(--accent)}
+  .abs{margin:6px 0;color:#c8cdd6;font-size:13px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+  .row > div{font-size:12.5px;padding:7px 10px;background:#0c0f15;border:1px solid var(--line);border-radius:6px}
+  .row label{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px}
+  .row .hi label{color:var(--ok)}
+  .row .di label{color:var(--warn)}
+  .c-survey .dot{background:var(--c-survey)} .c-survey > h2{box-shadow:inset 3px 0 0 var(--c-survey)}
+  .c-found  .dot{background:var(--c-found)}  .c-found  > h2{box-shadow:inset 3px 0 0 var(--c-found)}
+  .c-sim    .dot{background:var(--c-sim)}    .c-sim    > h2{box-shadow:inset 3px 0 0 var(--c-sim)}
+  .c-user   .dot{background:var(--c-user)}   .c-user   > h2{box-shadow:inset 3px 0 0 var(--c-user)}
+  .c-rec    .dot{background:var(--c-rec)}    .c-rec    > h2{box-shadow:inset 3px 0 0 var(--c-rec)}
+  .c-multi  .dot{background:var(--c-multi)}  .c-multi  > h2{box-shadow:inset 3px 0 0 var(--c-multi)}
+  .c-bench  .dot{background:var(--c-bench)}  .c-bench  > h2{box-shadow:inset 3px 0 0 var(--c-bench)}
+  footer{grid-column:1/-1;padding:14px 18px;color:var(--muted);font-size:12px;
+    border-top:1px dashed var(--line);margin-top:8px}
+  footer code{background:#0c0f15;padding:1px 6px;border-radius:4px;color:#cbd2dc}
+  @media (max-width:880px){
+    .wrap{grid-template-columns:1fr}
+    nav{position:static}
+    .row{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Agent 模拟推荐系统 · 论文集</h1>
+    <p>LLM-based Agent for Recommender System Simulation — 按方向归类，含摘要 / 团队 / 亮点 / 难点</p>
+    <div class="stats">
+      <span>论文 23</span><span>分类 7</span><span>覆盖 2019 – 2026</span><span>更新 2026-05</span>
+    </div>
+  </header>
+
+  <nav>
+    <h3>目录</h3>
+    <ol>
+      <li><a href="#survey">综述与全景</a></li>
+      <li><a href="#found">理论基础</a></li>
+      <li><a href="#sim">模拟环境与平台</a></li>
+      <li><a href="#user">用户行为模拟</a></li>
+      <li><a href="#rec">Agent 作为推荐器</a></li>
+      <li><a href="#multi">多 Agent 协作</a></li>
+      <li><a href="#bench">评估与 Benchmark</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <!-- 1. 综述 -->
+    <section id="survey" class="c-survey">
+      <h2><span class="dot"></span>综述与全景<span class="tag">把握领域结构与坐标</span></h2>
+      <div class="grid">
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2502.10050" target="_blank">A Survey on LLM-powered Agents for Recommender Systems</a></h3>
+          <div class="meta"><b>2025-02</b><b class="v">EMNLP 2025 Findings</b><b>arxiv:2502.10050</b></div>
+          <p class="abs">系统梳理 LLM-agent 推荐研究，提出三大范式：Recommender-oriented（增强推荐机制）、Interaction-oriented（对话交互）、Simulation-oriented（多 agent 模拟用户-物品交互），并分析 profile / memory / planning / action 四大架构组件。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>三范式分类清晰；最新综述，覆盖 100+ 论文；含挑战与未来方向</div>
+            <div class="di"><label>难点</label>缺乏统一评估指标；不同范式间难直接对比</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2501.04410" target="_blank">User Simulation in the Era of Generative AI</a></h3>
+          <div class="meta"><b>2025-01</b><b>RUC / 人大等</b><b>arxiv:2501.04410</b></div>
+          <p class="abs">从用户建模、合成数据生成、系统评估三个角度综述生成式 AI 时代的用户模拟，强调 LLM 让复杂用户动作模拟成为可能，并系统化迁移到推荐、对话、搜索等场景。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>跨任务视角；为推荐场景提供模拟器设计 checklist</div>
+            <div class="di"><label>难点</label>真实性评估方法仍开放；没有标准 benchmark</div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- 2. 理论基础 -->
+    <section id="found" class="c-found">
+      <h2><span class="dot"></span>理论基础<span class="tag">生成式 Agent 与早期模拟器</span></h2>
+      <div class="grid">
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2304.03442" target="_blank">Generative Agents: Interactive Simulacra of Human Behavior</a></h3>
+          <div class="meta"><b>2023-04</b><b>Stanford + Google</b><b class="v">UIST 2023</b></div>
+          <p class="abs">25 个 agent 在沙盒小镇里自主生活，提出 <em>memory stream + reflection + planning</em> 经典三件套，开启了用 LLM 大规模模拟人类行为的研究范式。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>记忆-反思-计划架构成为后续 agent 标配；行为可信度高</div>
+            <div class="di"><label>难点</label>token 成本极高；可控性弱；难以验证个体一致性</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/1909.04847" target="_blank">RecSim: A Configurable Simulation Platform for Recommender Systems</a></h3>
+          <div class="meta"><b>2019-09</b><b>Google</b><b>arxiv:1909.04847</b></div>
+          <p class="abs">早期推荐仿真平台，基于显式概率用户模型 + 文档生成器，配套 RL 接口，作为 LLM 出现前的事实标准 baseline，后续 RecSim NG 用 Edward2 概率编程升级。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>可微分；可控性强；轻量易跑实验</div>
+            <div class="di"><label>难点</label>用户行为靠手工概率模型，与真实用户差距大</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://dl.acm.org/doi/10.1145/3604915.3608771" target="_blank">KuaiSim: Multi-level Simulator for Recommender Systems</a></h3>
+          <div class="meta"><b>2023-09</b><b>Kuaishou / 快手</b><b class="v">NeurIPS 2023</b></div>
+          <p class="abs">基于快手真实日志构建的工业级模拟器，支持 request-level、session-level、cross-session 三层任务，给 RL 推荐研究提供贴近真实分布的仿真环境。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>真实工业数据驱动；多粒度任务覆盖</div>
+            <div class="di"><label>难点</label>原始数据未开放；行为模型仍以监督拟合为主</div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- 3. 模拟环境与平台 -->
+    <section id="sim" class="c-sim">
+      <h2><span class="dot"></span>模拟环境与平台<span class="tag">Simulation-oriented · 你最该关注</span></h2>
+      <div class="grid">
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2306.02552" target="_blank">RecAgent: A Novel Simulation Paradigm for Recommender Systems</a></h3>
+          <div class="meta"><b>2023-06</b><b>RUC 高瓴 / YuLan-Rec</b><b>arxiv:2306.02552</b></div>
+          <p class="abs">首个面向推荐场景的 LLM agent 模拟系统，每个 agent 拥有 profile / memory / action，可在系统内浏览、搜索、与他人聊天，研究信息茧房等社会现象。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>领域开山之作；开源完整框架；支持社会交互</div>
+            <div class="di"><label>难点</label>1000 agent 推理成本高；行为多样性受 prompt 模板限制</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2310.10108" target="_blank">Agent4Rec: On Generative Agents in Recommendation</a></h3>
+          <div class="meta"><b>2023-10</b><b>USTC 等</b><b class="v">SIGIR 2024</b></div>
+          <p class="abs">基于 MovieLens 1000 用户真实画像初始化 agent，包含 taste / emotion 双驱动行为模块，用于研究推荐中的 filter bubble、causal discovery 等现象。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>真实画像 anchoring；情绪驱动反思机制；有因果分析</div>
+            <div class="di"><label>难点</label>仅电影领域；行为对齐真实用户度仍有 gap</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2509.10397" target="_blank">RecoWorld: Building Simulated Environments for Agentic Recommender Systems</a></h3>
+          <div class="meta"><b>2025-09</b><b>arxiv:2509.10397</b><b>新</b></div>
+          <p class="abs">明确为 agentic recommender 设计的模拟环境：user simulator 通过显式指令或隐式信号向推荐 agent 发起请求并产生反馈，支持闭环训练和评估。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>第一个明确"agentic-RS oriented"的环境；支持双向 agent 交互</div>
+            <div class="di"><label>难点</label>较新，社区采纳与第三方复现待观察</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2502.08691" target="_blank">AgentSociety: Large-Scale Simulation of LLM-Driven Generative Agents</a></h3>
+          <div class="meta"><b>2025-02</b><b>清华 FIB Lab</b><b>arxiv:2502.08691</b></div>
+          <p class="abs">10K+ agent 在虚拟社会中产生 500 万级交互，用于研究人类行为与社会现象，为推荐场景的群体行为模拟提供大规模基础设施。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>规模空前；agent-agent / agent-environment 双通道</div>
+            <div class="di"><label>难点</label>算力门槛极高；推荐场景适配需二次开发</div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- 4. 用户行为模拟 -->
+    <section id="user" class="c-user">
+      <h2><span class="dot"></span>用户行为模拟<span class="tag">User Simulator · 推荐评估的关键组件</span></h2>
+      <div class="grid">
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2412.16984" target="_blank">LLM-Powered User Simulator for Recommender System</a></h3>
+          <div class="meta"><b>2024-12</b><b class="v">AAAI 2025</b><b>arxiv:2412.16984</b></div>
+          <p class="abs">用 LLM 显式建模用户与 item 的交互逻辑，把用户偏好"逻辑化"以增强 RL 推荐训练效率，相较传统监督式 simulator 更可解释、迁移性更好。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>显式逻辑表达；可作为 RL 推荐的训练环境</div>
+            <div class="di"><label>难点</label>偏单步行为；长期偏好漂移建模不足</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2507.22897" target="_blank">RecUserSim: Realistic and Diverse User Simulator for CRS</a></h3>
+          <div class="meta"><b>2025-07</b><b>arxiv:2507.22897</b></div>
+          <p class="abs">面向对话式推荐的 LLM 自主 agent，重点解决细粒度用户行为建模，提升模拟用户的真实性和多样性。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>对话场景细粒度建模；可控的多样性注入</div>
+            <div class="di"><label>难点</label>真实性评估指标尚未统一</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2512.04588" target="_blank">UserSimCRS v2: Simulation-Based Evaluation for CRS</a></h3>
+          <div class="meta"><b>2025-12</b><b>NTNU IAI Group</b><b>arxiv:2512.04588</b></div>
+          <p class="abs">老牌开源工具包升级版，将经典 agenda-based 模拟器与 LLM 组件混合，支持对话推荐系统的端到端评估。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>开源稳定；新旧范式融合；可直接落地</div>
+            <div class="di"><label>难点</label>需要任务模板设计；偏对话场景</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://openreview.net/forum?id=H9BYGURN9M" target="_blank">CSHI: Controllable, Scalable, Human-Involved User Simulator</a></h3>
+          <div class="meta"><b>2024</b><b>OpenReview</b><b>CRS 方向</b></div>
+          <p class="abs">通过插件管理器在用户模拟的不同阶段定制行为，三大特性：可控（Controllable）、可扩展（Scalable）、可介入（Human-Involved），实现更逼真的人机交互模拟。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>模块化插件设计；支持人机协同</div>
+            <div class="di"><label>难点</label>配置复杂；依赖工程化能力</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2411.10109" target="_blank">LLM Agents Grounded in Self-Reports Enable General-Purpose Simulation of Individuals</a></h3>
+          <div class="meta"><b>2024-11</b><b>Stanford 等</b><b>arxiv:2411.10109</b></div>
+          <p class="abs">用真人访谈与问卷数据构建 person-specific agent，在留出的 GSS 题目上达到 83-86% 的真人 test-retest 一致性，是<strong>个体级精细化模拟</strong>方向的代表作。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>个体级一致性达到人类水平；评估方法可借鉴</div>
+            <div class="di"><label>难点</label>依赖昂贵的真人访谈数据采集</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2310.09233" target="_blank">AgentCF: Collaborative Learning with Autonomous Language Agents</a></h3>
+          <div class="meta"><b>2023-10</b><b>RUC</b><b class="v">WWW 2024</b></div>
+          <p class="abs">把用户和物品都建模为 LLM agent，通过双向偏好对齐机制让 user-agent 与 item-agent 协同学习，将协同过滤思想搬到 agent 框架下。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>双向 agent 设计新颖；语言空间内可解释</div>
+            <div class="di"><label>难点</label>item-agent 语义稳定性差；冷启动时收敛慢</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2406.01631" target="_blank">SUBER: An RL Environment with Simulated Human Behavior</a></h3>
+          <div class="meta"><b>2024-06</b><b>ETH Zurich</b><b class="v">RecSys 2024</b></div>
+          <p class="abs">用 LLM 模拟人类用户行为作为 RL 训练环境，提供完整的电影/书籍场景实现，强调 LLM 用户与真实用户行为分布的对齐。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>开箱即用 RL 环境；多领域支持</div>
+            <div class="di"><label>难点</label>LLM 偏置传递到 RL 策略；分布漂移</div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- 5. Agent 作为推荐器 -->
+    <section id="rec" class="c-rec">
+      <h2><span class="dot"></span>Agent 作为推荐器<span class="tag">Recommender-oriented · 把 LLM 直接做推荐主体</span></h2>
+      <div class="grid">
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2303.14524" target="_blank">Chat-REC: Towards Interactive and Explainable LLMs-Augmented Recommender</a></h3>
+          <div class="meta"><b>2023-03</b><b>Fudan / 复旦</b><b>arxiv:2303.14524</b></div>
+          <p class="abs">早期把 ChatGPT 接入传统推荐系统的对话框架，用 LLM 做交互、可解释和冷启动，是后续众多 LLM-Rec 工作的引子。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>定义对话推荐的 LLM 接入范式；启发后续大量工作</div>
+            <div class="di"><label>难点</label>原型偏概念验证；prompt 易飘</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2308.16505" target="_blank">InteRecAgent: Recommender AI Agent</a></h3>
+          <div class="meta"><b>2023-08</b><b>MSRA</b><b>arxiv:2308.16505</b></div>
+          <p class="abs">把传统推荐模型（召回、排序、解释）封装为工具，由 LLM agent 通过 plan-tool-use 框架统一调度，实现"LLM 大脑 + 推荐器肌肉"。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>工具调用范式；保留传统推荐能力的同时获得 LLM 灵活性</div>
+            <div class="di"><label>难点</label>工具数量多时调度混乱；推理延迟大</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="https://arxiv.org/abs/2308.14296" target="_blank">RecMind: Large Language Model Powered Agent For Recommendation</a></h3>
+          <div class="meta"><b>2023-08</b><b>Amazon 等</b><b class="v">NAACL 2024</b></div>
+          <p class="abs">提出 self-inspiring 规划机制，让 agent 在推荐过程中显式调用外部知识与工具，提升零样本推荐能力。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>self-inspiring planning 思路新颖；零样本能力强</div>
+            <div class="di"><label>难点</label>多步推理延迟；外部知识噪声放大</div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- 6. 多 Agent 协作 -->
+    <section id="multi" class="c-multi">
+      <h2><span class="dot"></span>多 Agent 协作<span class="tag">Multi-Agent · 角色分工与协作机制</span></h2>
+      <div class="grid">
+
+        <article class="card">
+          <h3><a href="https://dl.acm.org/doi/10.1145/3626772.3657669" target="_blank">MACRec: A Multi-Agent Collaboration Framework for Recommendation</a></h3>
+          <div class="meta"><b>2024</b><b class="v">SIGIR 2024</b><b>多角色协作</b></div>
+          <p class="abs">设计 Manager / Analyst / Reflector / Searcher 等角色 agent 分工协作完成推荐任务，每个 agent 各司其职、互相校验。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>角色分工清晰；可解释性强；可扩展新角色</div>
+            <div class="di"><label>难点</label>消息开销大；角色间冲突解决机制不成熟</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="#" target="_blank">MemRec: Collaborative Memory-Augmented Agentic Recommender</a></h3>
+          <div class="meta"><b>2026</b><b>多 agent + 长期记忆</b><b>新</b></div>
+          <p class="abs">在多 agent 推荐框架中引入协作式长期记忆机制，让多个 agent 共享并维护用户偏好画像，缓解 session 间状态丢失。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>跨 session 记忆共享；agent 间记忆同步设计</div>
+            <div class="di"><label>难点</label>长期记忆一致性挑战；记忆冲突的合并策略</div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- 7. 评估与 Benchmark -->
+    <section id="bench" class="c-bench">
+      <h2><span class="dot"></span>评估与 Benchmark<span class="tag">Evaluation · 用 agent 替代离线评估</span></h2>
+      <div class="grid">
+
+        <article class="card">
+          <h3><a href="https://openreview.net/forum?id=fm77rDf9JS" target="_blank">AgentRecBench: Benchmarking LLM Agent-based Personalized Recommender Systems</a></h3>
+          <div class="meta"><b>2025</b><b>OpenReview</b><b>第一个 agent-RS benchmark</b></div>
+          <p class="abs">提出交互式文本推荐模拟器，覆盖 classic / evolving-interest / cold-start 三类典型场景，对比 10+ 经典与 agentic 推荐方法。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>第一个面向 agentic 推荐的综合 benchmark；场景覆盖完整</div>
+            <div class="di"><label>难点</label>benchmark 较新，社区采纳度待观察</div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3><a href="#" target="_blank">Beyond Offline A/B Testing: Context-Aware Agent Simulation for RS Evaluation</a></h3>
+          <div class="meta"><b>2026</b><b>评估范式革新</b><b>新</b></div>
+          <p class="abs">提出用 context-aware 的 agent-RS 交互模拟来替代或补充传统离线 A/B test，让推荐系统评估更贴近真实部署场景。</p>
+          <div class="row">
+            <div class="hi"><label>亮点</label>评估范式革新；可在缺少真实流量时提供可信信号</div>
+            <div class="di"><label>难点</label>仿真-真实 gap 难以量化；置信区间难校准</div>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <div>
+      <strong>资源仓库</strong>
+      <a href="https://github.com/tsinghua-fib-lab/LLM-Agent-for-Recommendation-and-Search" target="_blank">tsinghua-fib-lab/LLM-Agent-for-Recommendation-and-Search</a>　·
+      <a href="https://github.com/RUC-GSAI/YuLan-Rec" target="_blank">RUC-GSAI/YuLan-Rec</a>　·
+      <a href="https://github.com/agiresearch/AgentRecSys" target="_blank">agiresearch/AgentRecSys</a>　·
+      <a href="https://llmandagents4recsys.github.io/" target="_blank">WWW 2026 Workshop</a>
+    </div>
+    <div style="margin-top:6px">
+      <strong>趋势观察</strong>
+      ① 2025H2 起"agent 仿真替代 A/B test"成为热点；
+      ② 评估真实性从"行为分布对齐"转向"个体级 test-retest 一致性"；
+      ③ Memory 模块独立成为研究方向（MemRec 等）。
+    </div>
+    <div style="margin-top:6px;color:#6b7280">
+      文档路径 <code>docs/agent-recsys-papers.html</code> · 更新于 2026-05-09 · 部分团队/会议信息以 arxiv 原文为准
+    </div>
+  </footer>
+
+</div>
+</body>
+</html>
